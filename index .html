@@ -236,14 +236,14 @@ function paint(x,s,ui){S=s;x.setTransform(s,0,0,s,0,0);x.clearRect(0,0,W,HH);L.f
   if(ui){overlay(x);const l=cur(),b=l&&bb[l.id];if(b){selBox(x,l,b,'#e0a030');if(MS.length<=1&&!l.lock)drawHandles(x,l,b)}}S=1}
 /* ---- font library: packs of woff2 files read lazily with HTTP Range (fonts/library.json + fonts/packNN.bin) ---- */
 const LIB={},PK={},FQ=[];let LPK=[],fAct=0,IO=null;
-async function loadLib(){try{const r=await fetch('fonts/library.json');if(!r.ok)return;const j=await r.json();LPK=j.packs;
+async function loadLib(){try{const r=await fetch('fonts-library.json');if(!r.ok)return;const j=await r.json();LPK=j.packs;
   j.fams.forEach(([fam,st])=>{if(fams[fam])return;const out=[];st.forEach(([label,key,w,p,o,n,vmin,vmax])=>{LIB[key]={p,o,n,v:vmin!=null?[vmin,vmax]:null};
     if(vmin!=null){const lo=Math.max(100,Math.ceil(vmin/100)*100),hi=Math.min(900,Math.floor(vmax/100)*100);for(let x=lo;x<=hi;x+=100)out.push({l:LBL[x]||x,key,w:x,sw:x,vf:1});if(!out.some(q=>q.key===key))out.push({l:label,key,w:Math.round((vmin+vmax)/2),sw:w,vf:1})}
     else out.push({l:label,key,w:400,sw:w})});fams[fam]=out.filter(q=>!q.vf||!out.some(o=>!o.vf&&Math.round(o.sw/100)===Math.round(q.sw/100)))});
   FL.clear();if(tab==='font')ui();draw()}catch(_){}}
 function libFont(key){const e=LIB[key];if(!e)return Promise.resolve();return e.pr||(e.pr=new Promise(res=>{FQ.push({e,key,res});pump()}))}
 function pump(){while(fAct<4&&FQ.length){const t=FQ.shift();fAct++;(async()=>{try{const buf=await packBytes(t.e);const ff=new FontFace(t.key,buf,t.e.v?{weight:t.e.v[0]+' '+t.e.v[1]}:{});await ff.load();document.fonts.add(ff)}catch(_){t.e.pr=null}fAct--;t.res();pump()})()}}
-async function packBytes(e){if(PK[e.p])return PK[e.p].slice(e.o,e.o+e.n);const r=await fetch('fonts/'+LPK[e.p],{headers:{Range:`bytes=${e.o}-${e.o+e.n-1}`}});if(r.status===206)return await r.arrayBuffer();const b=await r.arrayBuffer();PK[e.p]=b;return b.slice(e.o,e.o+e.n)}
+async function packBytes(e){if(PK[e.p])return PK[e.p].slice(e.o,e.o+e.n);const r=await fetch(LPK[e.p],{headers:{Range:`bytes=${e.o}-${e.o+e.n-1}`}});if(r.status===206)return await r.arrayBuffer();const b=await r.arrayBuffer();PK[e.p]=b;return b.slice(e.o,e.o+e.n)}
 const pv=f=>{const s=fams[f];if(!s||!s.length)return null;if(!LIB[s[0].key])return s.slice(-1)[0];return s.reduce((a,b)=>Math.abs((b.sw||b.w)-400)<Math.abs((a.sw||a.w)-400)?b:a)};
 function observeRows(){const root=$('panel');if(IO)IO.disconnect();if(!window.IntersectionObserver)return;IO=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const r=e.target,st=pv(r.dataset.f);IO.unobserve(r);if(st&&LIB[st.key])libFont(st.key).then(()=>{const b=r.querySelector('b');if(b)b.style.font=b.style.font})}),{root,rootMargin:'240px'});document.querySelectorAll('.frow').forEach(r=>IO.observe(r))}
 const FL=new Set();async function ready(){await Promise.all(L.map(async l=>{const k=l.w+l.key;if(FL.has(k))return;if(LIB[l.key])await libFont(l.key);await document.fonts.load(`${l.w} 40px "${l.key}"`,l.text).then(()=>FL.add(k),()=>0)}))}
