@@ -163,9 +163,9 @@ function tile(k){if(TX[k])return TX[k];const n=k==='fabric'?8:256,c=mkc(n),t=c.g
 const special=l=>l.rf>0||l.is>0||l.bm!=='source-over'||(l.tx!=='none'&&l.nz>0);
 const CC={},CW={};
 function prune(){for(const C of[CC,CW])for(const id in C)if(!L.some(l=>l.id===id)){C[id].o.width=0;if(C[id].bt)C[id].bt.width=0;delete C[id]}}
+function specR(l,b){const pad=Math.min(300,40+l.ex+l.bl+l.gl+l.shb+Math.max(Math.abs(l.shx),Math.abs(l.shy))+(l.sw+l.sw2)*2);let r=(Math.hypot(b.w,b.h)/2+Math.hypot(b.cx||0,b.cy||0)+pad)*1.04;if(l.rf>0)r+=b.h*1.3+l.rfg;return Math.min(r,2000)}
 function buildSpecial(l){
-  const b=bb[l.id]||measure(l),a=l.rot*Math.PI/180,hh=(Math.abs(Math.cos(a))*b.h+Math.abs(Math.sin(a))*b.w)/2,pad=Math.min(300,40+l.ex+l.bl+l.gl+l.shb+Math.max(Math.abs(l.shx),Math.abs(l.shy))+(l.sw+l.sw2)*2);
-  let r=Math.hypot(b.w,b.h)/2+Math.hypot(b.cx||0,b.cy||0)+pad;if(l.rf>0)r+=b.h*1.3+l.rfg;r=Math.min(r,1500);
+  const m0=measure(l),pb=bb[l.id]||m0,b={w:Math.max(m0.w,pb.w),h:Math.max(m0.h,pb.h),cx:pb.cx||0,cy:pb.cy||0},a=l.rot*Math.PI/180,hh=(Math.abs(Math.cos(a))*b.h+Math.abs(Math.sin(a))*b.w)/2,r=specR(l,b);
   const S0=S,q=Math.min(S,2048/(2*r));S=q;
   const sz=Math.ceil(2*r*q),o=mkc(sz),ox=o.getContext('2d'),T0=(r-l.x)*q,T1=(r-l.y)*q,setT=c=>c.setTransform(q,0,0,q,T0,T1);
   setT(ox);drawLayer(ox,l);
@@ -183,7 +183,7 @@ function buildSpecial(l){
   S=S0;return{o,bt,r}}
 function drawSpecial(x,l){
   const{x:_a,y:_b,...rest}=l,key=S===1?JSON.stringify(rest):null;let c=key&&CC[l.id];
-  if(!(c&&c.key===key)){if(c){c.o.width=0;if(c.bt)c.bt.width=0}c=buildSpecial(l);if(key)CC[l.id]={...c,key}}
+  if(!(c&&c.key===key)){if(c){c.o.width=0;if(c.bt)c.bt.width=0}c=buildSpecial(l);const nb=bb[l.id];if(nb&&specR(l,nb)>c.r){c.o.width=0;if(c.bt)c.bt.width=0;c=buildSpecial(l)}if(key)CC[l.id]={...c,key}}
   x.save();x.globalCompositeOperation=l.bm;const r=c.r;if(c.bt)x.drawImage(c.bt,l.x-r,l.y-r,2*r,2*r);x.drawImage(c.o,l.x-r,l.y-r,2*r,2*r);x.restore();
   if(!key){c.o.width=0;if(c.bt)c.bt.width=0}}
 const BM=[['source-over','عادی'],['multiply','ضرب'],['screen','صفحه'],['overlay','روکش'],['soft-light','نور ملایم'],['hard-light','نور سخت'],['color-burn','سوختن رنگ'],['color-dodge','روشن‌کننده'],['difference','تفاضل'],['hue','Hue'],['saturation','اشباع'],['color','رنگ'],['luminosity','درخشندگی']];
