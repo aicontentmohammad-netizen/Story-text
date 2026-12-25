@@ -234,7 +234,19 @@ function overlay(x){x.save();x.lineWidth=2;if(G.grid){x.strokeStyle='rgba(255,25
  x.strokeStyle='#ff3fa4';x.lineWidth=3;GD.forEach(g=>{x.beginPath();if(g.x!=null){x.moveTo(g.x,0);x.lineTo(g.x,HH)}else{x.moveTo(0,g.y);x.lineTo(W,g.y)}x.stroke()});x.restore()}
 function paint(x,s,ui){S=s;x.setTransform(s,0,0,s,0,0);x.clearRect(0,0,W,HH);L.forEach(l=>l.vis&&(special(l)?drawSpecial(x,l):drawLayer(x,l)));
   if(ui){overlay(x);const l=cur(),b=l&&bb[l.id];if(b){selBox(x,l,b,'#e0a030');if(MS.length<=1&&!l.lock)drawHandles(x,l,b)}}S=1}
-const FL=new Set();async function ready(){await Promise.all(L.map(l=>{const k=l.w+l.key;if(FL.has(k))return;return document.fonts.load(`${l.w} 40px "${l.key}"`,l.text).then(()=>FL.add(k),()=>0)}))}
+/* ---- font library: packs of woff2 files read lazily with HTTP Range (fonts/library.json + fonts/packNN.bin) ---- */
+const LIB={},PK={},FQ=[];let LPK=[],fAct=0,IO=null;
+async function loadLib(){try{const r=await fetch('fonts-library.json');if(!r.ok)return;const j=await r.json();LPK=j.packs;
+  j.fams.forEach(([fam,st])=>{if(fams[fam])return;const out=[];st.forEach(([label,key,w,p,o,n,vmin,vmax])=>{LIB[key]={p,o,n,v:vmin!=null?[vmin,vmax]:null};
+    if(vmin!=null){const lo=Math.max(100,Math.ceil(vmin/100)*100),hi=Math.min(900,Math.floor(vmax/100)*100);for(let x=lo;x<=hi;x+=100)out.push({l:LBL[x]||x,key,w:x,sw:x,vf:1});if(!out.some(q=>q.key===key))out.push({l:label,key,w:Math.round((vmin+vmax)/2),sw:w,vf:1})}
+    else out.push({l:label,key,w:400,sw:w})});fams[fam]=out.filter(q=>!q.vf||!out.some(o=>!o.vf&&Math.round(o.sw/100)===Math.round(q.sw/100)))});
+  FL.clear();if(tab==='font')ui();draw()}catch(_){}}
+function libFont(key){const e=LIB[key];if(!e)return Promise.resolve();return e.pr||(e.pr=new Promise(res=>{FQ.push({e,key,res});pump()}))}
+function pump(){while(fAct<4&&FQ.length){const t=FQ.shift();fAct++;(async()=>{try{const buf=await packBytes(t.e);const ff=new FontFace(t.key,buf,t.e.v?{weight:t.e.v[0]+' '+t.e.v[1]}:{});await ff.load();document.fonts.add(ff)}catch(_){t.e.pr=null}fAct--;t.res();pump()})()}}
+async function packBytes(e){if(PK[e.p])return PK[e.p].slice(e.o,e.o+e.n);const r=await fetch(LPK[e.p],{headers:{Range:`bytes=${e.o}-${e.o+e.n-1}`}});if(r.status===206)return await r.arrayBuffer();const b=await r.arrayBuffer();PK[e.p]=b;return b.slice(e.o,e.o+e.n)}
+const pv=f=>{const s=fams[f];if(!s||!s.length)return null;if(!LIB[s[0].key])return s.slice(-1)[0];return s.reduce((a,b)=>Math.abs((b.sw||b.w)-400)<Math.abs((a.sw||a.w)-400)?b:a)};
+function observeRows(){const root=$('panel');if(IO)IO.disconnect();if(!window.IntersectionObserver)return;IO=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;const r=e.target,st=pv(r.dataset.f);IO.unobserve(r);if(st&&LIB[st.key])libFont(st.key).then(()=>{const b=r.querySelector('b');if(b)b.style.font=b.style.font})}),{root,rootMargin:'240px'});document.querySelectorAll('.frow').forEach(r=>IO.observe(r))}
+const FL=new Set();async function ready(){await Promise.all(L.map(async l=>{const k=l.w+l.key;if(FL.has(k))return;if(LIB[l.key])await libFont(l.key);await document.fonts.load(`${l.w} 40px "${l.key}"`,l.text).then(()=>FL.add(k),()=>0)}))}
 let pend=0;function draw(){if(pend)return;pend=1;requestAnimationFrame(async()=>{pend=0;const me=++run;await ready();if(me!==run)return;prune();paint(cv.getContext('2d'),1,true)})}
 function size(){const[a,b]=G.size.split('x').map(Number);W=a;HH=b;cv.width=W;cv.height=HH;fit();applyBg()}
 function fit(){const w=$('wrap'),k=Math.min(w.clientWidth/W,w.clientHeight/HH)||1;cv.style.width=W*k*G.z+'px';cv.style.height=HH*k*G.z+'px'}
@@ -259,7 +271,7 @@ const gcss=l=>`linear-gradient(90deg,${[...(l.gs||[])].sort((a,b)=>a.p-b.p).map(
 const matCss=k=>MAT[k]?`linear-gradient(${k==='holo'?'135deg':'180deg'},${MAT[k].map(([p,c])=>c+' '+p*100+'%').join(',')})`:k==='glass'?'radial-gradient(circle at 30% 30%,#fff,rgba(159,216,255,.55) 60%,#dff0ff)':k==='neon'?'radial-gradient(#fff 0 18%,#2fe0ff 22%,#0a1a33 75%)':k==='emboss'?'linear-gradient(135deg,#f6f6f8,#c4c8d6)':'repeating-conic-gradient(#d0d4e8 0 25%,#fff 0 50%) 0 0/12px 12px';
 const GRP={metal:['gold','silver','bronze','copper','rosegold','chrome'],glass:['glass','neon'],sp:['holo','emboss','none']};
 const flist=l=>{const q=Q.trim().toLowerCase(),all=Object.keys(fams).filter(f=>f.toLowerCase().includes(q)),lst=SUB.font==='fav'?all.filter(f=>FAV.has(f)):SUB.font==='rec'?REC.filter(f=>all.includes(f)):all;
-  return lst.map(f=>{const st=fams[f].slice(-1)[0];return `<div class="frow${f===l.fam?' on':''}" data-a=fpick data-f="${esc(f)}"><b style="font:${st.w} 24px '${st.key}',Vazirmatn">Aa آب</b><span>${esc(f)}</span><button data-a=fav data-f="${esc(f)}" aria-label="علاقه‌مندی">${FAV.has(f)?'★':'☆'}</button></div>`}).join('')||'<small>فونتی پیدا نشد.</small>'};
+  return lst.map(f=>{const st=pv(f);return `<div class="frow${f===l.fam?' on':''}" data-a=fpick data-f="${esc(f)}"><b style="font:${st.w} 24px '${st.key}',Vazirmatn">Aa آب</b><span>${esc(f)}</span><button data-a=fav data-f="${esc(f)}" aria-label="علاقه‌مندی">${FAV.has(f)?'★':'☆'}</button></div>`}).join('')||'<small>فونتی پیدا نشد.</small>'};
 let FC=[],FG=[];try{FC=JSON.parse(localStorage.getItem('studio-fc'))||[];FG=JSON.parse(localStorage.getItem('studio-fg'))||[]}catch(_){}
 const rgb2hsl=(r,g,b)=>{r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),l=(mx+mn)/2,d=mx-mn;let h=0,s=0;if(d){s=d/(1-Math.abs(2*l-1));h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return[h,s*100,l*100]};
 const hsl2rgb=(h,s,l)=>{s/=100;l/=100;const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2,[r,g,b]=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];return[(r+m)*255,(g+m)*255,(b+m)*255]};
@@ -311,6 +323,7 @@ function ui(){
   panel.querySelectorAll('input[type=range]').forEach(fillR);
   const a=$('add');if(a)a.onchange=addFonts;const op=$('openp');if(op)op.onchange=openProj;
   if(tab==='color'&&SUB.color==='picker')initColor();
+  if(tab==='font'){if(SUB.font==='wt')(fams[l.fam]||[]).forEach(s=>LIB[s.key]&&libFont(s.key));else observeRows()}
 }
 function initColor(){const l=cur();if(!l)return;const v=l[CT.k];const[r,g,b]=h2r(/^#[0-9a-f]{6}$/i.test(v)?v:'#ffffff');HSV=rgb2hsv(r,g,b);const c=$('wheel');if(!c)return;drawWheel();const vv=$('vv');vv.value=Math.round(HSV.v*100);fillR(vv);
   const pick=e=>{const rc=c.getBoundingClientRect(),n=c.width,x=(e.clientX-rc.left)*n/rc.width-n/2,y=(e.clientY-rc.top)*n/rc.height-n/2,R=n/2-6;HSV.h=(Math.atan2(y,x)*180/Math.PI+360)%360;HSV.s=Math.min(1,Math.hypot(x,y)/R);fromHSV()};
@@ -323,7 +336,7 @@ function setColor(hex,done,keepHSV){const l=cur();if(!l)return;l[CT.k]=hex;if(CT
 function commit(){H.push(JSON.stringify({L,sel}));if(H.length>80)H.shift();R.length=0;try{localStorage.setItem('studio',JSON.stringify({L,sel,G}))}catch(_){}}
 function load(s){const o=JSON.parse(s);L=o.L.map(l=>({...mk(),...l}));sel=o.sel;ui();draw()}
 panel.addEventListener('input',e=>{const t=e.target,g=t.dataset.g,k=t.dataset.k;
-  if(t.id==='fq'){Q=t.value;$('flist').innerHTML=flist(cur());return}
+  if(t.id==='fq'){Q=t.value;$('flist').innerHTML=flist(cur());observeRows();return}
   if(t.id==='ct'){CT.k=t.value;ui();return}
   if(t.id==='vv'){HSV.v=t.value/100;fillR(t);fromHSV();return}
   if(/^cf\d$/.test(t.id)){const h=fieldsHex();if(h)setColor(h);return}
@@ -387,7 +400,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-a]')
   else if(a==='spaste'&&l&&CB){Object.assign(l,JSON.parse(JSON.stringify(CB)))}
   else if(a==='reset'&&l){Object.assign(l,{ex:0,bl:0,ft:'solid',sw:0,sw2:0,sh:0,gl:0,is:0,rf:0,tx:'none',hol:0,bm:'source-over',wp:'none',mat:'none'})}
   else if(a==='gapply'&&l){const g=FG[+b.dataset.i];l.gt=g.t;l.ang=g.ang;l.gs=JSON.parse(JSON.stringify(g.gs));l.ft='grad'}
-  else if(a==='fpick'&&l){const f=b.dataset.f,st=fams[f].slice(-1)[0];l.fam=f;l.key=st.key;l.w=st.w;REC=[f,...REC.filter(q=>q!==f)].slice(0,8);sv()}
+  else if(a==='fpick'&&l){const f=b.dataset.f,st=pv(f);l.fam=f;l.key=st.key;l.w=st.w;REC=[f,...REC.filter(q=>q!==f)].slice(0,8);sv()}
   else if(a==='mat'&&l){l.mat=b.dataset.v}
   else if(a==='gt'&&l){l.gt=b.dataset.v;l.ft='grad'}
   else if(a==='gadd'&&l){(l.gs=l.gs||[]).push({c:'#ffffff',p:100});l.ft='grad'}
@@ -417,7 +430,7 @@ cv.onpointermove=e=>{if(!drag)return;const w=$('wrap');
   const dx=nx-l.x,dy=ny-l.y;(MS.length>1?L.filter(q=>MS.includes(q.id)&&!q.lock):[l]).forEach(q=>{q.x+=dx;q.y+=dy});
   panel.querySelectorAll('[data-k=x],[data-k=y]').forEach(o=>o.value=Math.round(l[o.dataset.k]));draw()};
 cv.onpointerup=cv.onpointercancel=()=>{if(drag&&drag.m)commit();drag=null;if(GD.length){GD=[];draw()}};
-(async()=>{embed();try{const r=(await db()).transaction('f').objectStore('f').openCursor();r.onsuccess=()=>{const c=r.result;if(c){use(c.value).then(()=>ui()).catch(()=>{});c.continue()}}}catch(_){}
+(async()=>{embed();loadLib();try{const r=(await db()).transaction('f').objectStore('f').openCursor();r.onsuccess=()=>{const c=r.result;if(c){use(c.value).then(()=>ui()).catch(()=>{});c.continue()}}}catch(_){}
   try{const o=JSON.parse(localStorage.getItem('studio'));if(o&&o.L){L=o.L.map(l=>({...mk(),...l}));sel=o.sel;G={...G,...o.G}}}catch(_){}
   size();if(!L.length){const n=mk({text:'متن خودت را اینجا بنویس',c1:'#2f6468'});L=[n];sel=n.id}
   H=[JSON.stringify({L,sel})];ui();draw();document.fonts.ready.then(draw)})();
